@@ -1,0 +1,88 @@
+version: "3.8"
+
+services:
+
+  # ── MISP Core Application ──────────────────────────────────────
+  misp:
+    image: ghcr.io/misp/misp-docker/misp-core:latest
+    container_name: misp_core
+    restart: unless-stopped
+    depends_on:
+      - misp_mysql
+      - redis
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - misp_data:/var/www/MISP/app/files
+      - misp_config:/var/www/MISP/app/Config
+      - misp_logs:/var/www/MISP/app/tmp/logs
+    environment:
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MISP_ADMIN_EMAIL=${MISP_ADMIN_EMAIL}
+      - MISP_ADMIN_PASSPHRASE=${MISP_ADMIN_PASSPHRASE}
+      - MISP_BASEURL=${MISP_BASEURL}
+      - TIMEZONE=${TIMEZONE}
+      - REDIS_FQDN=${REDIS_FQDN}
+      - INIT=true
+      - CRON_USER_ID=1
+    networks:
+      - soc_net
+
+  # ── MISP Workers (background jobs) ────────────────────────────
+  misp_workers:
+    image: ghcr.io/misp/misp-docker/misp-workers:latest
+    container_name: misp_workers
+    restart: unless-stopped
+    depends_on:
+      - misp
+      - misp_mysql
+      - redis
+    volumes:
+      - misp_data:/var/www/MISP/app/files
+      - misp_config:/var/www/MISP/app/Config
+    environment:
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - REDIS_FQDN=${REDIS_FQDN}
+    networks:
+      - soc_net
+
+  # ── MySQL Database for MISP ────────────────────────────────────
+  misp_mysql:
+    image: mysql:8.0
+    container_name: misp_mysql
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - misp_mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - soc_net
+
+  # ── Redis for MISP ─────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: misp_redis
+    restart: unless-stopped
+    networks:
+      - soc_net
+
+volumes:
+  misp_data:
+  misp_config:
+  misp_logs:
+  misp_mysql_data:
+
+networks:
+  soc_net:
+    external: true

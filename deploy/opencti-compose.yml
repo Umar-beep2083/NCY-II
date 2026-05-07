@@ -1,0 +1,138 @@
+version: "3.8"
+
+services:
+
+  # ── OpenCTI Platform ───────────────────────────────────────────
+  opencti:
+    image: opencti/platform:latest
+    container_name: opencti_platform
+    restart: unless-stopped
+    environment:
+      - NODE_OPTIONS=--max-old-space-size=8096
+      - APP__PORT=8080
+      - APP__BASE_URL=${OPENCTI_BASE_URL}
+      - APP__ADMIN__EMAIL=${OPENCTI_ADMIN_EMAIL}
+      - APP__ADMIN__PASSWORD=${OPENCTI_ADMIN_PASSWORD}
+      - APP__ADMIN__TOKEN=${OPENCTI_ADMIN_TOKEN}
+      - APP__APP_LOGS__LOGS_LEVEL=error
+      - REDIS__HOSTNAME=opencti_redis
+      - REDIS__PORT=6379
+      - ELASTICSEARCH__URL=http://opencti_es:9200
+      - MINIO__ENDPOINT=opencti_minio
+      - MINIO__PORT=9000
+      - MINIO__USE_SSL=false
+      - MINIO__ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO__SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - RABBITMQ__HOSTNAME=opencti_rabbitmq
+      - RABBITMQ__PORT=5672
+      - RABBITMQ__USERNAME=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ__PASSWORD=${RABBITMQ_DEFAULT_PASS}
+      - SMTP__HOSTNAME=localhost
+      - PROVIDERS__LOCAL__STRATEGY=LocalStrategy
+    ports:
+      - "0.0.0.0:8080:8080"
+    depends_on:
+      - opencti_redis
+      - opencti_es
+      - opencti_minio
+      - opencti_rabbitmq
+    networks:
+      - soc_net
+
+  # ── ElasticSearch for OpenCTI ──────────────────────────────────
+  opencti_es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+    container_name: opencti_es
+    restart: unless-stopped
+    volumes:
+      - opencti_es_data:/usr/share/elasticsearch/data
+    environment:
+      - discovery.type=single-node
+      - xpack.ml.enabled=false
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms${ELASTIC_MEMORY_SIZE} -Xmx${ELASTIC_MEMORY_SIZE}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    networks:
+      - soc_net
+
+  # ── Redis for OpenCTI ──────────────────────────────────────────
+  opencti_redis:
+    image: redis:7-alpine
+    container_name: opencti_redis
+    restart: unless-stopped
+    volumes:
+      - opencti_redis_data:/data
+    networks:
+      - soc_net
+
+  # ── MinIO (object storage) for OpenCTI ────────────────────────
+  opencti_minio:
+    image: minio/minio:latest
+    container_name: opencti_minio
+    restart: unless-stopped
+    volumes:
+      - opencti_minio_data:/data
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    networks:
+      - soc_net
+
+  # ── RabbitMQ for OpenCTI ───────────────────────────────────────
+  opencti_rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: opencti_rabbitmq
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - opencti_rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - soc_net
+
+  # ── MISP → OpenCTI Connector ───────────────────────────────────
+  connector_misp:
+    image: opencti/connector-misp:latest
+    container_name: opencti_connector_misp
+    restart: unless-stopped
+    environment:
+      - OPENCTI_URL=http://opencti:8080
+      - OPENCTI_TOKEN=${OPENCTI_ADMIN_TOKEN}
+      - CONNECTOR_ID=${CONNECTOR_MISP_ID}
+      - CONNECTOR_NAME=MISP
+      - CONNECTOR_SCOPE=misp
+      - CONNECTOR_LOG_LEVEL=info
+      - CONNECTOR_DURATION_PERIOD=PT5M
+      - MISP_URL=${MISP_BASEURL}
+      - MISP_KEY=${MISP_KEY}
+      - MISP_SSL_VERIFY=${MISP_SSL_VERIFY}
+      - MISP_CREATE_REPORTS=true
+      - MISP_CREATE_INDICATORS=true
+      - MISP_CREATE_OBSERVABLES=true
+      - MISP_CREATE_TAGS_AS_LABELS=true
+      - MISP_REPORT_TYPE=misp-event
+      - MISP_IMPORT_FROM_DATE=2020-01-01
+      - MISP_IMPORT_DISTRIBUTION_LEVELS=0,1,2,3
+      - MISP_IMPORT_THREAT_LEVELS=1,2,3,4
+    depends_on:
+      - opencti
+    networks:
+      - soc_net
+
+volumes:
+  opencti_es_data:
+  opencti_redis_data:
+  opencti_minio_data:
+  opencti_rabbitmq_data:
+
+networks:
+  soc_net:
+    external: true

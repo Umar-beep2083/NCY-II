@@ -1,0 +1,6 @@
+deploy/.env
+*.vmdk
+*.vmem
+*.lck
+__pycache__/
+*.pyc

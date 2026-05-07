@@ -1,0 +1,50 @@
+{
+  "event_info": "Team 4 — Test Malicious Indicators (SOC Lab)",
+  "distribution": 0,
+  "threat_level_id": 1,
+  "analysis": 0,
+  "attributes": [
+    {
+      "type": "ip-dst",
+      "value": "185.220.101.1",
+      "category": "Network activity",
+      "comment": "Known Tor exit node — Feodo Tracker C2",
+      "to_ids": true
+    },
+    {
+      "type": "ip-dst",
+      "value": "10.0.0.199",
+      "category": "Network activity",
+      "comment": "Internal test IOC for lab validation",
+      "to_ids": false
+    },
+    {
+      "type": "domain",
+      "value": "malware-test.example.com",
+      "category": "Network activity",
+      "comment": "Test malicious domain for enrichment validation",
+      "to_ids": true
+    },
+    {
+      "type": "md5",
+      "value": "d41d8cd98f00b204e9800998ecf8427e",
+      "category": "Payload delivery",
+      "comment": "MD5 of empty file — used as test hash indicator",
+      "to_ids": true
+    },
+    {
+      "type": "sha256",
+      "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "category": "Payload delivery",
+      "comment": "SHA256 of empty file — test indicator",
+      "to_ids": true
+    },
+    {
+      "type": "url",
+      "value": "http://malicious-example.test/payload.exe",
+      "category": "External analysis",
+      "comment": "Test malware distribution URL",
+      "to_ids": true
+    }
+  ]
+}
